@@ -1,0 +1,26 @@
+# PlatformIO
+.pio/
+.pioenvs/
+.piolibdeps/
+
+# Editor / IDE
+.vscode/
+.idea/
+*.code-workspace
+
+# Build artifacts
+build/
+*.bin
+*.elf
+*.map
+*.o
+*.d
+
+# Local credentials & project specification (do not push)
+include/secrets.h
+project_specification.md
+PROJECT_SPEC.md
+
+# OS generated files
+.DS_Store
+Thumbs.db
