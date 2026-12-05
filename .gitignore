@@ -20,6 +20,7 @@ build/
 include/secrets.h
 project_specification.md
 PROJECT_SPEC.md
+koecheng.md
 
 # OS generated files
 .DS_Store
