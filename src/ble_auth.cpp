@@ -1,4 +1,6 @@
 #include "ble_auth.h"
+#include "alarm_fsm.h"
+#include "power_mgmt.h"
 #include "secrets.h"
 
 #include <BLE2902.h>
@@ -43,6 +45,7 @@ bool s_linkEncrypted = false;
 bool s_hmacVerified = false;
 bool s_pendingDisconnect = false;
 bool s_pendingRestartAdv = false;
+bool s_wasAuthenticated = false;
 TickType_t s_connectTick = 0;
 TickType_t s_rejectedTick = 0;
 uint8_t s_challenge[kChallengeLen] = {0};
@@ -153,6 +156,18 @@ void reject_active_client() {
     s_rejectedTick = xTaskGetTickCount();
     s_pendingDisconnect = true;
     update_status_char(BLE_REJECTED);
+}
+
+void sync_proximity_fsm(bool isAuthenticated) {
+    if (!s_wasAuthenticated && isAuthenticated) {
+        alarm_fsm_set_state(STATE_DISARMED);
+    } else if (s_wasAuthenticated && !isAuthenticated) {
+        if (alarm_fsm_get_state() == STATE_DISARMED) {
+            alarm_fsm_set_state(STATE_ARMING);
+        }
+    }
+    s_wasAuthenticated = isAuthenticated;
+    power_mgmt_update(alarm_fsm_get_state());
 }
 
 class AuthServerCallbacks : public BLEServerCallbacks {
@@ -321,6 +336,7 @@ void ble_auth_task(void* pvParameters) {
     for (;;) {
         bool doDisconnect = false;
         bool doRestartAdv = false;
+        bool isAuthenticated = false;
         uint16_t connId = 0;
 
         if (s_bleMutex == nullptr || xSemaphoreTake(s_bleMutex, pdMS_TO_TICKS(50)) == pdTRUE) {
@@ -348,6 +364,8 @@ void ble_auth_task(void* pvParameters) {
                 s_pendingRestartAdv = false;
             }
 
+            isAuthenticated = (s_status == BLE_CONNECTED && s_linkConnected && s_linkEncrypted && s_hmacVerified);
+
             if (s_bleMutex != nullptr) {
                 xSemaphoreGive(s_bleMutex);
             }
@@ -359,6 +377,8 @@ void ble_auth_task(void* pvParameters) {
         if (doRestartAdv) {
             BLEDevice::startAdvertising();
         }
+
+        sync_proximity_fsm(isAuthenticated);
 
         vTaskDelay(pdMS_TO_TICKS(200));
     }
