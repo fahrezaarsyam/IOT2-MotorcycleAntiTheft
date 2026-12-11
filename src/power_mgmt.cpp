@@ -24,11 +24,11 @@ struct PowerProfile {
 };
 
 constexpr PowerProfile kProfiles[] = {
-    {STATE_DISARMED, 240, WIFI_PS_NONE,      false},
+    {STATE_DISARMED, 240, WIFI_PS_MIN_MODEM, false},
     {STATE_ARMING,   160, WIFI_PS_MIN_MODEM, false},
     {STATE_ARMED,     80, WIFI_PS_MAX_MODEM, true},
-    {STATE_WARNING,  160, WIFI_PS_NONE,      false},
-    {STATE_ALARM,    240, WIFI_PS_NONE,      false},
+    {STATE_WARNING,  160, WIFI_PS_MIN_MODEM, false},
+    {STATE_ALARM,    240, WIFI_PS_MIN_MODEM, false},
 };
 
 SemaphoreHandle_t s_powerMutex = nullptr;

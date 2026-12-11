@@ -9,7 +9,7 @@
 
 namespace {
 constexpr uint32_t WIFI_RECONNECT_INTERVAL_MS = 10000;
-constexpr uint32_t BLYNK_RECONNECT_INTERVAL_MS = 5000;
+constexpr uint32_t BLYNK_RECONNECT_INTERVAL_MS = 10000;
 constexpr uint32_t TELEMETRY_HEARTBEAT_MS = 2000;
 constexpr uint32_t TASK_LOOP_DELAY_MS = 50;
 
@@ -50,8 +50,7 @@ void ensureWifiAndBlynkConnected() {
         if (now - lastBlynkAttemptMs >= BLYNK_RECONNECT_INTERVAL_MS) {
             lastBlynkAttemptMs = now;
             Serial.println("[Blynk] Connecting to Blynk Cloud...");
-            // Non-blocking connect attempt (timeout = 0)
-            Blynk.connect(0);
+            Blynk.connect(8000);
         }
     }
 }
@@ -69,30 +68,22 @@ BLYNK_WRITE(V5) {
     }
 }
 
-// V6: remote manual arm/disarm override (1 = force arm, 0 = force disarm)
+// V6: remote sound alarm (momentary button: 1 = trigger siren)
 BLYNK_WRITE(V6) {
     int value = param.asInt();
     if (value == 1) {
-        Serial.println("[Blynk] V6 received: Force ARM");
-        alarm_fsm_force_arm();
-    } else {
-        Serial.println("[Blynk] V6 received: Force DISARM");
-        alarm_fsm_force_disarm();
+        Serial.println("[Blynk] V6 received: Sound alarm");
+        alarm_fsm_trigger_alarm();
+        Blynk.virtualWrite(VPIN_CMD_ARM_DISARM, 0);
+        blynk_wifi_publish_status();
     }
-    blynk_wifi_publish_status();
 }
 
-// Sync latest device telemetry & switch position when Blynk connects
+// Sync latest device telemetry when Blynk connects
 BLYNK_CONNECTED() {
     Serial.println("[Blynk] Connected to cloud");
     lastSentState = -1;  // Force full V0-V4 sync on connect
     blynk_wifi_publish_status();
-    SystemState st = alarm_fsm_get_state();
-    int armSwitch = (st == STATE_ARMED || st == STATE_ARMING ||
-                     st == STATE_WARNING || st == STATE_ALARM)
-                        ? 1
-                        : 0;
-    Blynk.virtualWrite(VPIN_CMD_ARM_DISARM, armSwitch);
 }
 
 void blynk_wifi_init() {
@@ -112,9 +103,11 @@ void blynk_wifi_task(void* pvParameters) {
     for (;;) {
         ensureWifiAndBlynkConnected();
 
-        if (WiFi.status() == WL_CONNECTED && Blynk.connected()) {
+        if (WiFi.status() == WL_CONNECTED) {
             Blynk.run();
-            blynk_wifi_publish_status();
+            if (Blynk.connected()) {
+                blynk_wifi_publish_status();
+            }
         }
 
         vTaskDelay(pdMS_TO_TICKS(TASK_LOOP_DELAY_MS));
@@ -143,6 +136,9 @@ void blynk_wifi_publish_status() {
         return;
     }
 
+    const bool enteredAlarm = (state == STATE_ALARM &&
+                               lastSentState != static_cast<int>(STATE_ALARM));
+
     lastTelemetryPushMs = now;
     lastSentState = static_cast<int>(state);
     lastSentBle = static_cast<int>(bleStatus);
@@ -156,12 +152,9 @@ void blynk_wifi_publish_status() {
     Blynk.virtualWrite(VPIN_HIT_COUNT, hits);
     Blynk.virtualWrite(VPIN_BATTERY, batteryPct);
 
-    // Keep V6 switch aligned with current armed/disarmed posture
-    const int armSwitch = (state == STATE_ARMED || state == STATE_ARMING ||
-                           state == STATE_WARNING || state == STATE_ALARM)
-                              ? 1
-                              : 0;
-    Blynk.virtualWrite(VPIN_CMD_ARM_DISARM, armSwitch);
+    if (enteredAlarm) {
+        blynk_wifi_publish_event("tamper_alarm", "Tampering detected!", hits);
+    }
 }
 
 void blynk_wifi_publish_event(const char* eventCode, const char* msg, int hits) {

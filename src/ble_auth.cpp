@@ -30,7 +30,7 @@ constexpr char kAuthStatusCharUuid[] = "6e400004-b5a3-f393-e0a9-e50e24dcca9e";
 
 constexpr size_t kChallengeLen = 16;
 constexpr size_t kHmacLen = 32;
-constexpr uint32_t kAuthTimeoutMs = 15000;
+constexpr uint32_t kAuthTimeoutMs = 30000;
 constexpr uint32_t kRejectedHoldMs = 5000;
 
 SemaphoreHandle_t s_bleMutex = nullptr;
@@ -135,7 +135,23 @@ bool compute_expected_hmac(const uint8_t* challenge, size_t challengeLen, uint8_
     return rcStart == 0 && rcUpdate == 0 && rcFinish == 0;
 }
 
+bool verify_plain_passkey(const uint8_t* data, size_t len) {
+    while (len > 0 && (data[len - 1] == '\r' || data[len - 1] == '\n' || data[len - 1] == ' ' || data[len - 1] == '\0')) {
+        len--;
+    }
+    char expected[16] = {0};
+    const int expectedLen = std::snprintf(expected, sizeof(expected), "%06lu", static_cast<unsigned long>(BLE_PASSKEY));
+    if (expectedLen <= 0 || len != static_cast<size_t>(expectedLen)) {
+        return false;
+    }
+    return constant_time_eq(data, reinterpret_cast<const uint8_t*>(expected), static_cast<size_t>(expectedLen));
+}
+
 bool verify_auth_payload(const uint8_t* data, size_t len, const uint8_t* challenge) {
+    if (verify_plain_passkey(data, len)) {
+        return true;
+    }
+
     uint8_t providedMac[kHmacLen] = {0};
     if (len == kHmacLen) {
         std::memcpy(providedMac, data, kHmacLen);
@@ -160,11 +176,9 @@ void reject_active_client() {
 
 void sync_proximity_fsm(bool isAuthenticated) {
     if (!s_wasAuthenticated && isAuthenticated) {
-        alarm_fsm_set_state(STATE_DISARMED);
+        alarm_fsm_on_ble_connected();
     } else if (s_wasAuthenticated && !isAuthenticated) {
-        if (alarm_fsm_get_state() == STATE_DISARMED) {
-            alarm_fsm_set_state(STATE_ARMING);
-        }
+        alarm_fsm_on_ble_disconnected();
     }
     s_wasAuthenticated = isAuthenticated;
     power_mgmt_update(alarm_fsm_get_state());
@@ -226,12 +240,14 @@ class AuthResponseCallbacks : public BLECharacteristicCallbacks {
             return;
         }
 
-        if (!s_linkConnected || !s_linkEncrypted || data == nullptr || !verify_auth_payload(data, len, s_challenge)) {
+        if (!s_linkConnected || data == nullptr || !verify_auth_payload(data, len, s_challenge)) {
             reject_active_client();
+            Serial.println("[BLE] Auth rejected");
         } else {
             s_hmacVerified = true;
             s_status = BLE_CONNECTED;
             update_status_char(BLE_CONNECTED);
+            Serial.println("[BLE] Key authenticated");
         }
 
         if (s_bleMutex != nullptr) {
@@ -282,17 +298,6 @@ void ble_auth_init() {
     }
 
     BLEDevice::init(kDeviceName);
-    BLEDevice::setEncryptionLevel(ESP_BLE_SEC_ENCRYPT_MITM);
-    BLEDevice::setSecurityCallbacks(new AuthSecurityCallbacks());
-
-    uint32_t staticPasskey = static_cast<uint32_t>(BLE_PASSKEY);
-    esp_ble_gap_set_security_param(ESP_BLE_SM_SET_STATIC_PASSKEY, &staticPasskey, sizeof(uint32_t));
-
-    BLESecurity* pSecurity = new BLESecurity();
-    pSecurity->setAuthenticationMode(ESP_LE_AUTH_REQ_SC_MITM_BOND);
-    pSecurity->setCapability(ESP_IO_CAP_OUT);
-    pSecurity->setInitEncryptionKey(ESP_BLE_ENC_KEY_MASK | ESP_BLE_ID_KEY_MASK);
-    pSecurity->setRespEncryptionKey(ESP_BLE_ENC_KEY_MASK | ESP_BLE_ID_KEY_MASK);
 
     s_pServer = BLEDevice::createServer();
     s_pServer->setCallbacks(new AuthServerCallbacks());
@@ -303,14 +308,12 @@ void ble_auth_init() {
         kChallengeCharUuid,
         BLECharacteristic::PROPERTY_READ | BLECharacteristic::PROPERTY_NOTIFY
     );
-    s_pChallengeChar->setAccessPermissions(ESP_GATT_PERM_READ_ENCRYPTED);
     s_pChallengeChar->addDescriptor(new BLE2902());
 
     BLECharacteristic* pAuthResponseChar = pService->createCharacteristic(
         kAuthResponseCharUuid,
         BLECharacteristic::PROPERTY_WRITE
     );
-    pAuthResponseChar->setAccessPermissions(ESP_GATT_PERM_WRITE_ENCRYPTED);
     pAuthResponseChar->setCallbacks(new AuthResponseCallbacks());
 
     s_pStatusChar = pService->createCharacteristic(
@@ -364,7 +367,7 @@ void ble_auth_task(void* pvParameters) {
                 s_pendingRestartAdv = false;
             }
 
-            isAuthenticated = (s_status == BLE_CONNECTED && s_linkConnected && s_linkEncrypted && s_hmacVerified);
+            isAuthenticated = (s_status == BLE_CONNECTED && s_linkConnected && s_hmacVerified);
 
             if (s_bleMutex != nullptr) {
                 xSemaphoreGive(s_bleMutex);
@@ -398,7 +401,7 @@ BleKeyStatus ble_auth_get_status() {
 bool ble_auth_is_key_connected() {
     bool connected = false;
     if (s_bleMutex == nullptr || xSemaphoreTake(s_bleMutex, pdMS_TO_TICKS(50)) == pdTRUE) {
-        connected = (s_status == BLE_CONNECTED && s_linkConnected && s_linkEncrypted && s_hmacVerified);
+        connected = (s_status == BLE_CONNECTED && s_linkConnected && s_hmacVerified);
         if (s_bleMutex != nullptr) {
             xSemaphoreGive(s_bleMutex);
         }

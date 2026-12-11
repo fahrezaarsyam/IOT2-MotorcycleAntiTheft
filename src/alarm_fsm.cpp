@@ -358,6 +358,36 @@ void alarm_fsm_silence_alarm() {
   }
 }
 
+// Sound siren immediately from remote dashboard (Blynk V6 = 1)
+void alarm_fsm_trigger_alarm() {
+  SystemState prevState = STATE_DISARMED;
+  bool changed = false;
+
+  if (stateMutex != nullptr &&
+      xSemaphoreTake(stateMutex, portMAX_DELAY) == pdTRUE) {
+    prevState = currentState;
+    armCountdown = 0;
+    if (currentState != STATE_ALARM) {
+      currentState = STATE_ALARM;
+      changed = true;
+    }
+    xSemaphoreGive(stateMutex);
+  }
+
+  if (armTimer != nullptr) {
+    xTimerStop(armTimer, pdMS_TO_TICKS(10));
+  }
+  if (hitWindowTimer != nullptr) {
+    xTimerStop(hitWindowTimer, pdMS_TO_TICKS(10));
+  }
+
+  if (changed) {
+    Serial.printf("[FSM] Manual alarm, State: %s -> %s\n",
+                  alarm_fsm_state_to_str(prevState),
+                  alarm_fsm_state_to_str(STATE_ALARM));
+  }
+}
+
 // Skip countdown and arm immediately (Blynk V6 = 1)
 void alarm_fsm_force_arm() {
   SystemState prevState = STATE_DISARMED;

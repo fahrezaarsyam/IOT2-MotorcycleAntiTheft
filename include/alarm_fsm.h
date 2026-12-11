@@ -23,8 +23,9 @@ void alarm_fsm_on_ble_connected();
 void alarm_fsm_on_ble_disconnected();
 void alarm_fsm_on_vibration_hit();
 void alarm_fsm_silence_alarm();  // Blynk V5
-void alarm_fsm_force_arm();      // Blynk V6 = 1
-void alarm_fsm_force_disarm();   // Blynk V6 = 0
+void alarm_fsm_trigger_alarm();  // Blynk V6 = 1 (Sound Alarm)
+void alarm_fsm_force_arm();
+void alarm_fsm_force_disarm();
 
 const char* alarm_fsm_state_to_str(SystemState state);
 
