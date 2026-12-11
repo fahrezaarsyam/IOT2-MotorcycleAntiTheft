@@ -1,586 +1,414 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>BikeGuard Anti-Theft — Blynk IoT Dashboard</title>
+  <title>IOTBikeKey — BikeGuard Widget</title>
   <style>
     :root {
-      --bg: #0b0f17;
-      --surface: #131a26;
-      --surface-2: #1a2333;
-      --border: #263248;
-      --text: #e6edf7;
-      --muted: #8b9bb4;
-      --accent: #38bdf8;
-      --green: #22c55e;
-      --amber: #f59e0b;
-      --red: #ef4444;
-      --purple: #a855f7;
+      --pink-400: #f472b6;
+      --pink-500: #ec4899;
+      --pink-600: #db2777;
+      --rose-500: #f43f5e;
+      --ok: #10b981;
+      --warn: #f59e0b;
+      --danger: #e11d48;
     }
+
+    /* Dark Mode (Deep Berry & Neon Pink) */
+    [data-theme="dark"] {
+      --bg: #170d16;
+      --panel: #261424;
+      --panel-2: #1f101d;
+      --border: #4a2344;
+      --text: #fdf2f8;
+      --muted: #d8a7c7;
+      --accent: #f472b6;
+      --accent-strong: #ec4899;
+      --shadow: 0 12px 28px rgba(15, 5, 14, 0.55);
+      --arm-bg: rgba(236, 72, 153, 0.22);
+      --arm-border: rgba(244, 114, 182, 0.55);
+      --arm-text: #fbcfe8;
+      --disarm-bg: rgba(216, 167, 199, 0.12);
+      --disarm-text: #f5d0fe;
+      --silence-bg: rgba(225, 29, 72, 0.24);
+      --silence-border: rgba(251, 113, 133, 0.55);
+      --silence-text: #fecdd3;
+    }
+
+    /* Light Mode (Soft Blush & Rose Pink) */
+    [data-theme="light"] {
+      --bg: #fff5f9;
+      --panel: #ffe4ef;
+      --panel-2: #ffffff;
+      --border: #fbcfe8;
+      --text: #4a0e2e;
+      --muted: #9d4e76;
+      --accent: #db2777;
+      --accent-strong: #ec4899;
+      --shadow: 0 10px 24px rgba(219, 39, 119, 0.14);
+      --arm-bg: #fce7f3;
+      --arm-border: #f472b6;
+      --arm-text: #9d174d;
+      --disarm-bg: #ffffff;
+      --disarm-text: #831843;
+      --silence-bg: #ffe4e6;
+      --silence-border: #fb7185;
+      --silence-text: #be123c;
+    }
+
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background: var(--bg);
+      font-family: system-ui, -apple-system, sans-serif;
+      background: transparent;
       color: var(--text);
-      line-height: 1.5;
-      padding: 20px;
+      padding: 8px;
     }
-    .container { max-width: 1120px; margin: 0 auto; }
-    header {
+    .widget {
+      max-width: 390px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 15px;
+      box-shadow: var(--shadow);
+      transition: background 0.25s ease, color 0.25s ease, border-color 0.25s ease;
+    }
+    .top {
       display: flex;
-      flex-wrap: wrap;
       justify-content: space-between;
       align-items: center;
-      gap: 16px;
-      padding-bottom: 18px;
-      border-bottom: 1px solid var(--border);
-      margin-bottom: 20px;
-    }
-    .brand h1 { font-size: 1.45rem; font-weight: 700; letter-spacing: -0.02em; }
-    .brand p { color: var(--muted); font-size: 0.875rem; }
-    .mode-pill {
-      display: inline-flex;
-      align-items: center;
       gap: 8px;
-      padding: 6px 12px;
+      margin-bottom: 6px;
+    }
+    .title {
+      font-size: 0.98rem;
+      font-weight: 800;
+      letter-spacing: -0.01em;
+      color: var(--text);
+    }
+    .top-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .theme-btn {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      color: var(--text);
       border-radius: 999px;
-      font-size: 0.8rem;
-      font-weight: 600;
-      background: var(--surface-2);
-      border: 1px solid var(--border);
-    }
-    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--amber); }
-    .dot.live { background: var(--green); box-shadow: 0 0 8px var(--green); }
-    .dot.err { background: var(--red); }
-
-    /* Tabs */
-    .tabs { display: flex; gap: 8px; margin-bottom: 20px; }
-    .tab-btn {
-      background: var(--surface);
-      color: var(--muted);
-      border: 1px solid var(--border);
-      padding: 8px 16px;
-      border-radius: 8px;
+      padding: 3px 9px;
+      font-size: 0.72rem;
+      font-weight: 700;
       cursor: pointer;
-      font-weight: 600;
-      font-size: 0.875rem;
     }
-    .tab-btn.active {
-      background: var(--accent);
-      color: #06101d;
+    .theme-btn:hover {
       border-color: var(--accent);
     }
-    .tab-panel { display: none; }
-    .tab-panel.active { display: block; }
+    .meta {
+      font-size: 0.7rem;
+      color: var(--muted);
+      font-family: monospace;
+      margin-bottom: 11px;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+    .dot.live { background: var(--ok); box-shadow: 0 0 6px var(--ok); }
+    .dot.err { background: var(--danger); }
 
-    /* Connection bar */
-    .conn-card {
-      background: var(--surface);
+    .state-banner {
+      background: var(--panel);
       border: 1px solid var(--border);
       border-radius: 12px;
-      padding: 16px;
-      margin-bottom: 20px;
-      display: grid;
-      grid-template-columns: 1.1fr 1.6fr 0.8fr auto auto;
-      gap: 10px;
-      align-items: end;
-    }
-    @media (max-width: 860px) {
-      .conn-card { grid-template-columns: 1fr; }
-    }
-    label { display: block; font-size: 0.75rem; color: var(--muted); margin-bottom: 4px; font-weight: 600; }
-    input, select {
-      width: 100%;
-      background: var(--surface-2);
-      border: 1px solid var(--border);
-      color: var(--text);
-      padding: 9px 11px;
-      border-radius: 8px;
-      font-size: 0.875rem;
-    }
-    button.btn {
-      padding: 9px 14px;
-      border-radius: 8px;
-      border: 1px solid var(--border);
-      background: var(--surface-2);
-      color: var(--text);
-      font-weight: 600;
-      font-size: 0.85rem;
-      cursor: pointer;
-      white-space: nowrap;
-    }
-    button.btn:hover { border-color: var(--accent); }
-    button.btn-primary { background: var(--accent); color: #06101d; border-color: var(--accent); }
-    button.btn-danger { background: rgba(239, 68, 68, 0.16); color: #fca5a5; border-color: rgba(239, 68, 68, 0.45); }
-    button.btn-danger:hover { background: var(--red); color: #fff; }
-    button.btn-success { background: rgba(34, 197, 94, 0.16); color: #86efac; border-color: rgba(34, 197, 94, 0.45); }
-    button.btn-success:hover { background: var(--green); color: #052e16; }
-
-    /* Telemetry Grid */
-    .grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-      gap: 14px;
-      margin-bottom: 20px;
-    }
-    .card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 16px;
-    }
-    .card-head {
+      padding: 11px 13px;
       display: flex;
       justify-content: space-between;
       align-items: center;
       margin-bottom: 10px;
     }
-    .card-title { font-size: 0.8rem; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
-    .vpin-badge {
-      font-family: monospace;
-      font-size: 0.75rem;
-      background: var(--surface-2);
-      border: 1px solid var(--border);
-      padding: 2px 7px;
-      border-radius: 6px;
-      color: var(--accent);
+    .state-label {
+      font-size: 0.68rem;
+      text-transform: uppercase;
+      color: var(--muted);
+      letter-spacing: 0.05em;
+      font-weight: 700;
     }
-    .metric { font-size: 1.55rem; font-weight: 700; letter-spacing: -0.02em; }
-    .sub { font-size: 0.8rem; color: var(--muted); margin-top: 4px; }
+    .state-val { font-size: 1.12rem; font-weight: 800; margin-top: 2px; }
+    .s-DISARMED { color: var(--muted); }
+    .s-ARMING   { color: var(--accent); }
+    .s-ARMED    { color: var(--ok); }
+    .s-WARNING  { color: var(--warn); }
+    .s-ALARM    { color: var(--danger); }
 
-    /* State colors */
-    .state-DISARMED { color: var(--muted); }
-    .state-ARMING   { color: var(--accent); }
-    .state-ARMED    { color: var(--green); }
-    .state-WARNING  { color: var(--amber); }
-    .state-ALARM    { color: var(--red); animation: pulse 1s infinite; }
-    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
-
-    .bar-track {
-      width: 100%;
-      height: 8px;
-      background: var(--surface-2);
-      border-radius: 999px;
-      overflow: hidden;
-      margin-top: 10px;
-    }
-    .bar-fill { height: 100%; background: var(--green); transition: width 0.25s ease; }
-
-    /* Controls & Events */
-    .split { display: grid; grid-template-columns: 1fr 1.2fr; gap: 16px; }
-    @media (max-width: 820px) { .split { grid-template-columns: 1fr; } }
-    .ctrl-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
-    .log-list {
-      max-height: 220px;
-      overflow-y: auto;
-      margin-top: 10px;
-      display: flex;
-      flex-direction: column;
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
       gap: 8px;
+      margin-bottom: 10px;
     }
-    .log-item {
-      background: var(--surface-2);
-      border-left: 3px solid var(--accent);
-      padding: 8px 10px;
-      border-radius: 6px;
-      font-size: 0.82rem;
+    .stat {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 11px;
     }
-    .log-item.alarm { border-left-color: var(--red); }
-    .log-time { color: var(--muted); font-family: monospace; font-size: 0.75rem; }
+    .stat-k { font-size: 0.7rem; color: var(--muted); font-weight: 600; }
+    .stat-v { font-size: 0.98rem; font-weight: 800; margin-top: 2px; color: var(--text); }
 
-    /* Blueprint Table */
-    table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 0.875rem; }
-    th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); }
-    th { color: var(--muted); font-size: 0.75rem; text-transform: uppercase; background: var(--surface-2); }
-    code {
-      font-family: monospace;
-      background: var(--surface-2);
-      padding: 2px 6px;
-      border-radius: 4px;
-      color: var(--accent);
+    .actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 6px;
+      margin-bottom: 10px;
     }
-    .steps-ol { padding-left: 20px; margin-top: 10px; color: var(--text); }
-    .steps-ol li { margin-bottom: 8px; }
+    button {
+      border: 1px solid var(--border);
+      background: var(--panel);
+      color: var(--text);
+      padding: 8px 6px;
+      border-radius: 9px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.1s ease, border-color 0.2s ease, background 0.2s ease;
+    }
+    button:active { transform: scale(0.98); }
+    button:hover { border-color: var(--accent); }
+
+    .btn-arm {
+      background: var(--arm-bg);
+      border-color: var(--arm-border);
+      color: var(--arm-text);
+    }
+    .btn-disarm {
+      background: var(--disarm-bg);
+      color: var(--disarm-text);
+    }
+    .btn-silence {
+      background: var(--silence-bg);
+      border-color: var(--silence-border);
+      color: var(--silence-text);
+    }
+    .btn-sync {
+      background: var(--accent-strong);
+      border-color: var(--accent-strong);
+      color: #ffffff;
+      padding: 6px 11px;
+    }
+    .btn-sync:hover {
+      opacity: 0.92;
+      border-color: #ffffff;
+    }
+
+    .cfg {
+      display: flex;
+      gap: 6px;
+      border-top: 1px solid var(--border);
+      padding-top: 10px;
+    }
+    input, select {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 6px 8px;
+      font-size: 0.75rem;
+      outline: none;
+    }
+    input:focus, select:focus {
+      border-color: var(--accent);
+    }
+    input { flex: 1; min-width: 0; }
+    .msg {
+      font-size: 0.72rem;
+      color: var(--muted);
+      margin-top: 7px;
+      min-height: 1em;
+    }
   </style>
 </head>
 <body>
-  <div class="container">
-    <header>
-      <div class="brand">
-        <h1>BikeGuard Anti-Theft — Telemetry &amp; Control</h1>
-        <p>ESP32 Dual-Core Security Monitor &bull; Virtual Pins V0–V6 &bull; Event: <code>tamper_alarm</code></p>
+  <div class="widget">
+    <div class="top">
+      <span class="title">IOTBikeKey Control</span>
+      <div class="top-right">
+        <button class="theme-btn" id="themeToggle" onclick="toggleTheme()" title="Switch Light/Dark Mode">Light</button>
+        <span class="pill"><span class="dot" id="wDot"></span><span id="wMode">Ready</span></span>
       </div>
-      <div class="mode-pill">
-        <span class="dot" id="connDot"></span>
-        <span id="connLabel">Simulator Mode (No Token)</span>
-      </div>
-    </header>
+    </div>
+    <div class="meta">Template: IOTBikeKey (TMPL6bY6hQzwB)</div>
 
-    <div class="tabs">
-      <button class="tab-btn active" onclick="switchTab('dashboard', this)">Live Dashboard</button>
-      <button class="tab-btn" onclick="switchTab('blueprint', this)">Blynk Cloud Setup Blueprint</button>
+    <div class="state-banner">
+      <div>
+        <div class="state-label">State (V0)</div>
+        <div class="state-val s-DISARMED" id="wState">DISARMED</div>
+      </div>
+      <div style="text-align: right;">
+        <div class="state-label">BLE Key (V1)</div>
+        <div style="font-size: 0.85rem; font-weight: 800; margin-top: 2px;" id="wBle">CONNECTED</div>
+      </div>
     </div>
 
-    <!-- TAB 1: LIVE DASHBOARD -->
-    <section id="tab-dashboard" class="tab-panel active">
-      <div class="conn-card">
-        <div>
-          <label for="serverHost">Blynk Cloud Server</label>
-          <select id="serverHost">
-            <option value="sgp1.blynk.cloud" selected>sgp1.blynk.cloud (Singapore / ID)</option>
-            <option value="blr1.blynk.cloud">blr1.blynk.cloud (Bangalore)</option>
-            <option value="fra1.blynk.cloud">fra1.blynk.cloud (Frankfurt)</option>
-            <option value="ny3.blynk.cloud">ny3.blynk.cloud (New York)</option>
-          </select>
-        </div>
-        <div>
-          <label for="authToken">BLYNK_AUTH_TOKEN (from include/secrets.h)</label>
-          <input id="authToken" type="password" placeholder="Paste 32-char Blynk Auth Token..." />
-        </div>
-        <div>
-          <label for="pollMs">Poll Interval</label>
-          <select id="pollMs">
-            <option value="1000">1.0 sec</option>
-            <option value="2000" selected>2.0 sec</option>
-            <option value="5000">5.0 sec</option>
-          </select>
-        </div>
-        <button class="btn btn-primary" onclick="connectLive()">Connect Live</button>
-        <button class="btn" onclick="enableSimulator()">Demo Mode</button>
+    <div class="stats">
+      <div class="stat">
+        <div class="stat-k">Arm Timer (V2)</div>
+        <div class="stat-v"><span id="wTimer">0</span>s</div>
       </div>
-
-      <div class="grid">
-        <div class="card">
-          <div class="card-head">
-            <span class="card-title">System State</span>
-            <span class="vpin-badge">V0</span>
-          </div>
-          <div class="metric state-DISARMED" id="valState">DISARMED</div>
-          <div class="sub">FSM security posture</div>
-        </div>
-
-        <div class="card">
-          <div class="card-head">
-            <span class="card-title">BLE Key Status</span>
-            <span class="vpin-badge">V1</span>
-          </div>
-          <div class="metric" id="valBle">CONNECTED</div>
-          <div class="sub">Proximity GATT key</div>
-        </div>
-
-        <div class="card">
-          <div class="card-head">
-            <span class="card-title">Auto-Arm Timer</span>
-            <span class="vpin-badge">V2</span>
-          </div>
-          <div class="metric"><span id="valTimer">0</span> s</div>
-          <div class="sub">30s grace window on BLE loss</div>
-        </div>
-
-        <div class="card">
-          <div class="card-head">
-            <span class="card-title">Vibration Hits</span>
-            <span class="vpin-badge">V3</span>
-          </div>
-          <div class="metric"><span id="valHits">0</span> / 5</div>
-          <div class="sub">SW-420 hits in 3s window</div>
-        </div>
-
-        <div class="card">
-          <div class="card-head">
-            <span class="card-title">Battery Level</span>
-            <span class="vpin-badge">V4</span>
-          </div>
-          <div class="metric"><span id="valBatt">88</span>%</div>
-          <div class="bar-track"><div class="bar-fill" id="battBar" style="width: 88%"></div></div>
-        </div>
+      <div class="stat">
+        <div class="stat-k">Hits (V3) / Batt (V4)</div>
+        <div class="stat-v"><span id="wHits">0</span> / <span id="wBatt">88</span>%</div>
       </div>
+    </div>
 
-      <div class="split">
-        <div class="card">
-          <div class="card-head">
-            <span class="card-title">Remote Actions</span>
-            <span class="vpin-badge">V5 &amp; V6</span>
-          </div>
-          <p class="sub">Dispatches commands directly to ESP32 FreeRTOS FSM handlers.</p>
-          <div class="ctrl-row">
-            <button class="btn btn-success" onclick="sendArmDisarm(1)">Force ARM (V6 = 1)</button>
-            <button class="btn" onclick="sendArmDisarm(0)">Force DISARM (V6 = 0)</button>
-            <button class="btn btn-danger" onclick="sendSilence()">Silence Siren (V5 = 1)</button>
-          </div>
-          <div id="simControls" style="margin-top: 16px; padding-top: 14px; border-top: 1px dashed var(--border);">
-            <span class="card-title">Simulator Test Triggers</span>
-            <div class="ctrl-row">
-              <button class="btn" onclick="simBleDrop()">Simulate BLE Key Walk-Away</button>
-              <button class="btn" onclick="simVibrationHit()">Simulate SW-420 Hit (+1)</button>
-            </div>
-          </div>
-        </div>
+    <div class="actions">
+      <button class="btn-arm" onclick="setArm(1)">Arm (V6=1)</button>
+      <button class="btn-disarm" onclick="setArm(0)">Disarm (V6=0)</button>
+      <button class="btn-silence" onclick="silenceAlarm()">Silence (V5)</button>
+    </div>
 
-        <div class="card">
-          <div class="card-head">
-            <span class="card-title">Cloud Events &amp; Activity Log</span>
-            <span class="vpin-badge">tamper_alarm</span>
-          </div>
-          <div class="log-list" id="eventLog"></div>
-        </div>
-      </div>
-    </section>
-
-    <!-- TAB 2: BLYNK CLOUD SETUP BLUEPRINT -->
-    <section id="tab-blueprint" class="tab-panel">
-      <div class="card" style="margin-bottom: 16px;">
-        <span class="card-title">1. Create Template in Blynk Console</span>
-        <ol class="steps-ol">
-          <li>Open <strong>blynk.cloud</strong> &rarr; <strong>Developer Zone</strong> &rarr; <strong>My Templates</strong> &rarr; <strong>+ New Template</strong>.</li>
-          <li>Name it <code>BikeGuard Anti-Theft</code>, Hardware: <code>ESP32</code>, Connection Type: <code>WiFi</code>.</li>
-          <li>Copy <code>BLYNK_TEMPLATE_ID</code>, <code>BLYNK_TEMPLATE_NAME</code>, and the device's <code>BLYNK_AUTH_TOKEN</code> into <code>include/secrets.h</code>.</li>
-        </ol>
-      </div>
-
-      <div class="card" style="margin-bottom: 16px;">
-        <span class="card-title">2. Configure Datastreams (Virtual Pins V0–V6)</span>
-        <table>
-          <thead>
-            <tr>
-              <th>Pin</th>
-              <th>Name</th>
-              <th>Data Type</th>
-              <th>Min / Max</th>
-              <th>Widget Recommendation</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr><td><code>V0</code></td><td>System State</td><td>String</td><td>—</td><td>Label / Value Display</td></tr>
-            <tr><td><code>V1</code></td><td>BLE Key Status</td><td>String</td><td>—</td><td>Label / LED Status</td></tr>
-            <tr><td><code>V2</code></td><td>Auto-Arm Countdown</td><td>Integer</td><td>0 – 30</td><td>Gauge / Value Display (sec)</td></tr>
-            <tr><td><code>V3</code></td><td>Vibration Hit Count</td><td>Integer</td><td>0 – 10</td><td>Gauge / Chart</td></tr>
-            <tr><td><code>V4</code></td><td>Battery Percentage</td><td>Integer</td><td>0 – 100</td><td>Radial Gauge (%)</td></tr>
-            <tr><td><code>V5</code></td><td>Silence Siren</td><td>Integer</td><td>0 – 1</td><td>Push Button (Send 1 on press)</td></tr>
-            <tr><td><code>V6</code></td><td>Manual Arm / Disarm</td><td>Integer</td><td>0 – 1</td><td>Switch (0 = Disarm, 1 = Arm)</td></tr>
-          </tbody>
-        </table>
-      </div>
-
-      <div class="card">
-        <span class="card-title">3. Configure Cloud Event &amp; Push Notification</span>
-        <table>
-          <thead>
-            <tr>
-              <th>Event Code</th>
-              <th>Event Name</th>
-              <th>Type</th>
-              <th>Notification Trigger</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td><code>tamper_alarm</code></td>
-              <td>Tamper Alarm Triggered</td>
-              <td>Critical</td>
-              <td>Enable Push Notification &amp; Timeline Event (triggered by <code>Blynk.logEvent("tamper_alarm", ...)</code>)</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </section>
+    <div class="cfg">
+      <select id="wHost">
+        <option value="sgp1.blynk.cloud" selected>sgp1</option>
+        <option value="blr1.blynk.cloud">blr1</option>
+        <option value="fra1.blynk.cloud">fra1</option>
+      </select>
+      <input id="wToken" type="password" value="GiBDfFagOLBcHEP0O0sHxk8gA7m5dLs0" placeholder="Blynk token" />
+      <button class="btn-sync" onclick="applyConfig()">Sync</button>
+    </div>
+    <div class="msg" id="wMsg">Token loaded for IOTBikeKey. Click Sync to poll live Blynk data.</div>
   </div>
 
   <script>
-    let isLive = false;
-    let pollHandle = null;
-    let simInterval = null;
-
-    const sim = {
-      state: 'DISARMED',
-      ble: 'CONNECTED',
-      timer: 0,
-      hits: 0,
-      battery: 88,
-      hitDecayTick: 0
+    const BLYNK_CONFIG = {
+      templateId: "TMPL6bY6hQzwB",
+      templateName: "IOTBikeKey",
+      authToken: "GiBDfFagOLBcHEP0O0sHxk8gA7m5dLs0"
     };
 
-    function addLog(msg, isAlarm = false) {
-      const box = document.getElementById('eventLog');
-      const item = document.createElement('div');
-      item.className = 'log-item' + (isAlarm ? ' alarm' : '');
-      const now = new Date().toLocaleTimeString();
-      item.innerHTML = `<span class="log-time">[${now}]</span> ${msg}`;
-      box.prepend(item);
+    let liveMode = false;
+    let timerId = null;
+    const state = { v0: 'DISARMED', v1: 'CONNECTED', v2: 0, v3: 0, v4: 88 };
+
+    function setTheme(theme) {
+      document.documentElement.setAttribute('data-theme', theme);
+      document.getElementById('themeToggle').textContent = theme === 'dark' ? 'Light' : 'Dark';
+      try { localStorage.setItem('bikeguard-theme', theme); } catch (_) {}
     }
 
-    function switchTab(name, btn) {
-      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-      document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
-      btn.classList.add('active');
-      document.getElementById('tab-' + name).classList.add('active');
+    function toggleTheme() {
+      const current = document.documentElement.getAttribute('data-theme') || 'dark';
+      setTheme(current === 'dark' ? 'light' : 'dark');
     }
 
-    function renderTelemetry(data) {
-      const stateEl = document.getElementById('valState');
-      stateEl.textContent = data.state;
-      stateEl.className = 'metric state-' + data.state;
+    (function initTheme() {
+      let saved = null;
+      try { saved = localStorage.getItem('bikeguard-theme'); } catch (_) {}
+      if (saved === 'light' || saved === 'dark') {
+        setTheme(saved);
+      } else {
+        const prefersLight = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches;
+        setTheme(prefersLight ? 'light' : 'dark');
+      }
+    })();
 
-      document.getElementById('valBle').textContent = data.ble;
-      document.getElementById('valTimer').textContent = data.timer;
-      document.getElementById('valHits').textContent = data.hits;
+    function setMsg(t) { document.getElementById('wMsg').textContent = t; }
 
-      const batt = Math.max(0, Math.min(100, Number(data.battery) || 0));
-      document.getElementById('valBatt').textContent = batt;
-      const bar = document.getElementById('battBar');
-      bar.style.width = batt + '%';
-      bar.style.background = batt < 25 ? 'var(--red)' : batt < 50 ? 'var(--amber)' : 'var(--green)';
+    function paint() {
+      const sEl = document.getElementById('wState');
+      sEl.textContent = state.v0;
+      sEl.className = 'state-val s-' + state.v0;
+      document.getElementById('wBle').textContent = state.v1;
+      document.getElementById('wTimer').textContent = state.v2;
+      document.getElementById('wHits').textContent = state.v3;
+      document.getElementById('wBatt').textContent = state.v4;
     }
 
-    function setConnectionStatus(status, text) {
-      const dot = document.getElementById('connDot');
-      dot.className = 'dot' + (status === 'live' ? ' live' : status === 'err' ? ' err' : '');
-      document.getElementById('connLabel').textContent = text;
+    function setBadge(kind, label) {
+      document.getElementById('wDot').className = 'dot' + (kind ? ' ' + kind : '');
+      document.getElementById('wMode').textContent = label;
     }
 
-    async function fetchLivePins() {
-      const host = document.getElementById('serverHost').value;
-      const token = document.getElementById('authToken').value.trim();
+    async function pollLive() {
+      const host = document.getElementById('wHost').value;
+      const token = document.getElementById('wToken').value.trim();
       if (!token) return;
-
       try {
-        const url = `https://${host}/external/api/get?token=${encodeURIComponent(token)}&V0&V1&V2&V3&V4`;
-        const res = await fetch(url);
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const json = await res.json();
-
-        renderTelemetry({
-          state: json.V0 || 'DISARMED',
-          ble: json.V1 || 'DISCONNECTED',
-          timer: json.V2 ?? 0,
-          hits: json.V3 ?? 0,
-          battery: json.V4 ?? 0
-        });
-        setConnectionStatus('live', `Connected (${host})`);
-      } catch (err) {
-        setConnectionStatus('err', `Blynk API Error: ${err.message}`);
+        const res = await fetch(`https://${host}/external/api/get?token=${encodeURIComponent(token)}&V0&V1&V2&V3&V4`);
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const d = await res.json();
+        state.v0 = d.V0 || 'DISARMED';
+        state.v1 = d.V1 || 'DISCONNECTED';
+        state.v2 = d.V2 ?? 0;
+        state.v3 = d.V3 ?? 0;
+        state.v4 = d.V4 ?? 0;
+        paint();
+        setBadge('live', 'Live');
+        setMsg(`Updated (${BLYNK_CONFIG.templateId}) from ` + host);
+      } catch (e) {
+        setBadge('err', 'Error');
+        setMsg(e.message);
       }
     }
 
-    async function updateLivePin(pin, value) {
-      const host = document.getElementById('serverHost').value;
-      const token = document.getElementById('authToken').value.trim();
-      const url = `https://${host}/external/api/update?token=${encodeURIComponent(token)}&${pin}=${encodeURIComponent(value)}`;
-      const res = await fetch(url);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      await fetchLivePins();
+    async function writePin(pin, val) {
+      const host = document.getElementById('wHost').value;
+      const token = document.getElementById('wToken').value.trim();
+      const res = await fetch(`https://${host}/external/api/update?token=${encodeURIComponent(token)}&${pin}=${encodeURIComponent(val)}`);
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      await pollLive();
     }
 
-    function connectLive() {
-      const token = document.getElementById('authToken').value.trim();
+    function applyConfig() {
+      if (timerId) clearInterval(timerId);
+      const token = document.getElementById('wToken').value.trim();
       if (!token) {
-        alert('Enter your BLYNK_AUTH_TOKEN first, or stay in Demo Mode.');
+        liveMode = false;
+        setBadge('', 'Demo');
+        setMsg('Demo mode active.');
         return;
       }
-      isLive = true;
-      document.getElementById('simControls').style.display = 'none';
-      if (pollHandle) clearInterval(pollHandle);
-      fetchLivePins();
-      const ms = Number(document.getElementById('pollMs').value);
-      pollHandle = setInterval(fetchLivePins, ms);
-      addLog('Switched to Live Blynk Cloud REST API polling.');
+      liveMode = true;
+      setBadge('live', 'Live');
+      pollLive();
+      timerId = setInterval(pollLive, 2000);
     }
 
-    function enableSimulator() {
-      isLive = false;
-      if (pollHandle) clearInterval(pollHandle);
-      document.getElementById('simControls').style.display = 'block';
-      setConnectionStatus('sim', 'Simulator Mode (No Token)');
-      renderTelemetry(sim);
-      addLog('Simulator mode active. Test V5/V6 commands or triggers below.');
-    }
-
-    async function sendArmDisarm(val) {
-      if (isLive) {
-        try {
-          await updateLivePin('V6', val);
-          addLog(`Sent V6 = ${val} (${val === 1 ? 'Force ARM' : 'Force DISARM'}) to Blynk.`);
-        } catch (e) {
-          addLog(`Failed to send V6: ${e.message}`, true);
-        }
+    async function setArm(val) {
+      if (liveMode) {
+        try { await writePin('V6', val); setMsg('Sent V6=' + val); }
+        catch (e) { setMsg(e.message); }
         return;
       }
-      sim.timer = 0;
-      sim.hits = 0;
-      sim.state = val === 1 ? 'ARMED' : 'DISARMED';
-      renderTelemetry(sim);
-      addLog(`[Sim] V6 = ${val} -> State set to ${sim.state}`);
+      state.v0 = val === 1 ? 'ARMED' : 'DISARMED';
+      state.v2 = 0;
+      state.v3 = 0;
+      paint();
+      setMsg('[Demo] V6=' + val + ' -> ' + state.v0);
     }
 
-    async function sendSilence() {
-      if (isLive) {
-        try {
-          await updateLivePin('V5', 1);
-          addLog('Sent V5 = 1 (Silence Siren) to Blynk.');
-        } catch (e) {
-          addLog(`Failed to send V5: ${e.message}`, true);
-        }
+    async function silenceAlarm() {
+      if (liveMode) {
+        try { await writePin('V5', 1); setMsg('Sent V5=1 (Silence)'); }
+        catch (e) { setMsg(e.message); }
         return;
       }
-      if (sim.state === 'ALARM' || sim.state === 'WARNING') {
-        sim.hits = 0;
-        sim.state = 'ARMED';
-        renderTelemetry(sim);
-        addLog('[Sim] V5 = 1 -> Siren silenced; returned to ARMED.');
-      } else {
-        addLog('[Sim] V5 = 1 -> No active alarm to silence.');
-      }
+      state.v3 = 0;
+      if (state.v0 === 'ALARM' || state.v0 === 'WARNING') state.v0 = 'ARMED';
+      paint();
+      setMsg('[Demo] Alarm silenced (V5=1)');
     }
 
-    function simBleDrop() {
-      sim.ble = 'DISCONNECTED';
-      sim.state = 'ARMING';
-      sim.timer = 30;
-      renderTelemetry(sim);
-      addLog('[Sim] BLE key disconnected -> 30s auto-arm countdown started.');
-    }
-
-    function simVibrationHit() {
-      if (sim.state === 'DISARMED' || sim.state === 'ARMING') {
-        addLog('[Sim] Vibration ignored while bike is not ARMED.');
-        return;
-      }
-      sim.hits += 1;
-      sim.hitDecayTick = 3;
-      if (sim.hits >= 5) {
-        sim.state = 'ALARM';
-        addLog(`EVENT tamper_alarm: Tamper threshold reached (hits: ${sim.hits})!`, true);
-      } else {
-        sim.state = 'WARNING';
-        addLog(`[Sim] SW-420 hit #${sim.hits} detected -> STATE_WARNING`);
-      }
-      renderTelemetry(sim);
-    }
-
-    // Background 1s tick for simulator countdown & 3s sliding window decay
-    simInterval = setInterval(() => {
-      if (isLive) return;
-      if (sim.state === 'ARMING' && sim.timer > 0) {
-        sim.timer -= 1;
-        if (sim.timer === 0) {
-          sim.state = 'ARMED';
-          addLog('[Sim] Auto-arm countdown finished -> STATE_ARMED');
-        }
-        renderTelemetry(sim);
-      }
-      if (sim.hitDecayTick > 0) {
-        sim.hitDecayTick -= 1;
-        if (sim.hitDecayTick === 0 && sim.state === 'WARNING') {
-          sim.hits = 0;
-          sim.state = 'ARMED';
-          addLog('[Sim] 3s sliding window cleared -> returned to STATE_ARMED');
-          renderTelemetry(sim);
-        }
-      }
-    }, 1000);
-
-    enableSimulator();
+    paint();
   </script>
 </body>
 </html>
