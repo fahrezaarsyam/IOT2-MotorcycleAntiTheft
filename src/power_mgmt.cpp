@@ -109,6 +109,15 @@ void power_mgmt_update(SystemState state) {
         apply_wifi_sleep(profile.wifiPs);
         configure_auto_light_sleep(profile.allowLightSleep);
 
+        const bool wasSleeping = s_profileInitialized && find_profile(s_currentProfileState).allowLightSleep;
+        if (profile.allowLightSleep && !wasSleeping) {
+            Serial.printf("[POWER] Masuk SLEEP MODE (CPU %lu MHz, WiFi modem sleep MAX)\n",
+                          static_cast<unsigned long>(profile.cpuMhz));
+        } else if (!profile.allowLightSleep && wasSleeping) {
+            Serial.printf("[POWER] Keluar dari SLEEP MODE (CPU %lu MHz)\n",
+                          static_cast<unsigned long>(profile.cpuMhz));
+        }
+
         s_currentProfileState = state;
         s_profileInitialized = true;
     }
